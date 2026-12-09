@@ -105,7 +105,7 @@ document.addEventListener("contextmenu", function (event) { event.preventDefault
 <div class="print-title">प्रतिभा पर्व सत्र 2026–27 | शैक्षिक मूल्यांकन प्रपत्र–1</div>
 <h3>प्रपत्र-1 : विद्यार्थीवार जानकारी — <span id="printClass1">कक्षा 3</span></h3>
 <div class="grid no-print">
-<div><label>कक्षा</label><select id="class1" onchange="buildF1()"><option value="3">कक्षा 3</option><option value="4">कक्षा 4</option><option value="5">कक्षा 5</option><option value="6">कक्षा 6</option><option value="7">कक्षा 7</option><option value="8">कक्षा 8</option></select></div>
+<div><label>कक्षा</label><select id="class1" onchange="changeClass1()"><option value="3">कक्षा 3</option><option value="4">कक्षा 4</option><option value="5">कक्षा 5</option><option value="6">कक्षा 6</option><option value="7">कक्षा 7</option><option value="8">कक्षा 8</option></select></div>
 <div><label>प्रिंट आकार</label><select id="size1"><option>A3</option><option>A4</option></select></div>
 </div>
 <p class="muted">कक्षा 3–5: हिन्दी, अंग्रेजी, गणित, पर्यावरण अध्ययन (प्रत्येक 60)। कक्षा 6–8: हिन्दी, अंग्रेजी, संस्कृत, गणित, विज्ञान, सामाजिक विज्ञान (प्रत्येक 60)।</p>
@@ -170,8 +170,7 @@ function buildF1(){
  h+='</tbody><tfoot><tr><th colspan="3">ग्रेडवार विद्यार्थियों की संख्या</th>'+subs.map(()=>'<td colspan="2">प्राप्तांक/ग्रेड</td>').join('')+'<td colspan="2">कुल</td></tr></tfoot>';
  document.getElementById('studentTable').innerHTML=h;
  document.querySelectorAll('#studentTable input').forEach(inp=>{
-   inp.addEventListener('input',()=>{let i=+inp.dataset.i;if(inp.dataset.k)students[i][inp.dataset.k]=inp.value;else students[i].marks[inp.dataset.sub]=inp.value;saveAll(false)});
-   if(inp.dataset.k==='name') inp.addEventListener('change',()=>{if(String(c)===document.getElementById('class3').value)buildF3()});
+   inp.addEventListener('input',()=>{let i=+inp.dataset.i;if(inp.dataset.k)students[i][inp.dataset.k]=inp.value;else students[i].marks[inp.dataset.sub]=inp.value; if(inp.dataset.k==='name' && String(c)===document.getElementById('class3').value) syncF3Names(); saveAll(false)});
   });
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -179,6 +178,25 @@ function grade(v,max){if(v===''||v==null||isNaN(+v))return '';let p=+v/max*100;r
 function markChange(el,c){const students=currentStudents();let i=+el.dataset.i,s=el.dataset.sub,subs=c<=5?subjects35:subjects68;let v=el.value.trim();if(v.toLowerCase()==='absent')el.value='Absent';else if(v!==''&&(isNaN(+v)||+v<0||+v>60)){alert('प्राप्तांक 0 से 60 के बीच दर्ज करें या Absent लिखें।');el.value='';v=''}students[i].marks[s]=el.value;let total=0,n=0;subs.forEach((x,j)=>{let m=students[i].marks[x];if(m!==''&&m!=null&&m!=='Absent'){total+=+m;n++}let cell=document.getElementById(`g${i}_${j}`);if(cell)cell.textContent=m==='Absent'?'Absent':grade(m,60)});document.getElementById('t'+i).textContent=n?total:'';document.getElementById('og'+i).textContent=n?grade(total,subs.length*60):'';saveAll(false)}
 function addStudent(){currentStudents().push({name:'',father:'',marks:{}});buildF1();saveAll(false)}
 function buildF2(){let sel=document.getElementById('group2'),previous=sel.dataset.loadedGroup;if(previous)gradeFormsByGroup[previous]=document.getElementById('gradeForms').innerHTML;let group=sel.value;if(gradeFormsByGroup[group])document.getElementById('gradeForms').innerHTML=gradeFormsByGroup[group];else{let classes=group==='35'?[3,4,5]:[6,7,8],subs=group==='35'?subjects35:subjects68;document.getElementById('gradeForms').innerHTML=classes.map(c=>`<div class="panel"><h4>कक्षा-${c}</h4><div class="grid"><div><label>दर्ज संख्या</label><input type="number" placeholder="कुल विद्यार्थी"></div><div><label>मूल्यांकन में उपस्थित बच्चों की संख्या</label><input type="number" placeholder="उपस्थित विद्यार्थी"></div></div><div class="tablewrap"><table><tr><th>विषय</th>${grades.map((g,i)=>`<th>${g}<br><small>${gradeRanges[i]}</small></th>`).join('')}</tr>${[...subs,'कक्षा के समस्त बच्चों का ओवर-ऑल ग्रेड'].map(s=>`<tr><th class="left">${s}</th>${grades.map(()=>'<td><input type="number" min="0" value="0"></td>').join('')}</tr>`).join('')}</table></div><div class="muted">कक्षा शिक्षक का नाम <input style="max-width:220px;display:inline-block">　हस्ताक्षर __________________</div></div>`).join('')}sel.dataset.loadedGroup=group}
+function changeClass1(){
+ const c=String(document.getElementById('class1').value);
+ document.getElementById('class3').value=c;
+ buildF1();
+ buildF3();
+}
+function syncF3Names(){
+ const cls=String(document.getElementById('class3').value);
+ const roster=(studentsByClass[cls]||[]).map(st=>(st.name||'').trim()).filter(Boolean);
+ const table=document.getElementById('analysisTable');
+ const rows=[...table.querySelectorAll('tbody tr')];
+ if(!rows.length || rows.length!==Math.max(1,roster.length||Math.max(1,Math.min(30,+document.getElementById('count3').value||20)))){
+   buildF3(); return;
+ }
+ rows.forEach((row,i)=>{
+   const input=row.querySelector('td:nth-child(2) input');
+   if(input){input.value=roster[i]||'';input.readOnly=!!roster[i];input.placeholder=roster.length?'':'प्रपत्र-1 से नाम स्वतः आएगा';}
+ });
+}
 function buildF3(){
  let cls=String(document.getElementById('class3').value);
  let roster=(studentsByClass[cls]||[]).map(st=>(st.name||'').trim()).filter(Boolean);
@@ -186,14 +204,16 @@ function buildF3(){
  let n=roster.length?roster.length:requested;
  if(roster.length)document.getElementById('count3').value=roster.length;
  document.getElementById('printClass3').textContent=cls;
+ let oldValues=[...document.querySelectorAll('#analysisTable tbody tr')].map(r=>[...r.querySelectorAll('select')].map(x=>x.value));
  let h='<thead><tr><th rowspan="2">क्र.</th><th rowspan="2">छात्र का नाम</th><th colspan="26">प्रश्न क्रमांक</th><th rowspan="2">सही हल किए प्रश्नों की कुल संख्या</th></tr><tr>'+Array.from({length:26},(_,i)=>`<th>${i+1}</th>`).join('')+'</tr></thead><tbody>';
  for(let i=0;i<n;i++){
   let nm=roster[i]||'';
-  h+=`<tr><td>${i+1}</td><td><input value="${esc(nm)}" placeholder="प्रपत्र-1 से नाम स्वतः आएगा" ${nm?'readonly':''}></td>${Array.from({length:26},()=>'<td><select><option value=""></option><option value="✓">✓</option><option value="✗">✗</option></select></td>').join('')}<td class="correctCount">0</td></tr>`;
+  h+=`<tr><td>${i+1}</td><td><input value="${esc(nm)}" placeholder="प्रपत्र-1 से नाम स्वतः आएगा" ${nm?'readonly':''}></td>${Array.from({length:26},(_,q)=>`<td><select><option value=""></option><option value="✓" ${oldValues[i]?.[q]==='✓'?'selected':''}>✓</option><option value="✗" ${oldValues[i]?.[q]==='✗'?'selected':''}>✗</option></select></td>`).join('')}<td class="correctCount">0</td></tr>`;
  }
  h+='</tbody><tfoot><tr><th colspan="2">प्रश्नवार सही उत्तर हल करने वाले बच्चों की कुल संख्या</th>'+Array.from({length:26},()=>'<th class="qcount">0</th>').join('')+'<th></th></tr></tfoot>';
  document.getElementById('analysisTable').innerHTML=h;
  document.querySelectorAll('#analysisTable select').forEach(sel=>sel.addEventListener('change',updateAnalysis));
+ updateAnalysis();
 }
 function updateAnalysis(){let rows=[...document.querySelectorAll('#analysisTable tbody tr')];rows.forEach(r=>r.querySelector('.correctCount').textContent=[...r.querySelectorAll('select')].filter(s=>s.value==='✓').length);for(let q=0;q<26;q++)document.querySelectorAll('.qcount')[q].textContent=rows.filter(r=>r.querySelectorAll('select')[q].value==='✓').length}
 const evalItems=[
@@ -202,7 +222,7 @@ function buildF4(){let h='<thead><tr><th>क्र.</th><th>विवरण</th>
 function printSection(n){syncSchoolInfo();if(n===3){document.getElementById('printClass3').textContent=document.getElementById('class3').value;document.getElementById('printSubject3').textContent=document.getElementById('subject3').value||'—'}saveAll(false);document.querySelectorAll('.section').forEach(x=>x.classList.remove('printing'));let s=document.getElementById('f'+n);s.classList.add('printing');let hiddenRows=[];if(n===1){document.querySelectorAll('#studentTable tbody tr').forEach(row=>{const name=row.querySelector('input[data-k="name"]');if(!name||!name.value.trim()){hiddenRows.push(row);row.dataset.printHidden='1';row.style.display='none'}})}let size=n===1?document.getElementById('size1').value:'A4';let style=document.getElementById('printSizeStyle');if(!style){style=document.createElement('style');style.id='printSizeStyle';document.head.appendChild(style)}style.textContent='@media print{@page{size:'+((size==='A3')?'A3':'A4')+' portrait;margin:5mm}}';const restore=()=>{hiddenRows.forEach(row=>{row.style.display='';delete row.dataset.printHidden});s.classList.remove('printing');window.removeEventListener('afterprint',restore)};window.addEventListener('afterprint',restore,{once:true});window.print();restore()}
 function getData(){const group=document.getElementById('group2').value;gradeFormsByGroup[group]=document.getElementById('gradeForms').innerHTML;return {meta:['school','dice','jsk','block','district'].reduce((o,id)=>(o[id]=document.getElementById(id).value,o),{}),studentsByClass,gradeFormsByGroup,html3:document.getElementById('analysisTable').innerHTML,html4:document.getElementById('schoolEval').innerHTML}}
 function saveAll(show=true){try{localStorage.setItem('pratibha2627',JSON.stringify(getData()));if(show)document.getElementById('saveStatus').textContent='जानकारी इस डिवाइस में सुरक्षित हो गई।'}catch(e){if(show)alert('सेव नहीं हो सका।')}}
-function loadAll(){let d=localStorage.getItem('pratibha2627');if(!d){alert('पहले से कोई सहेजी जानकारी नहीं मिली।');return}d=JSON.parse(d);Object.entries(d.meta||{}).forEach(([k,v])=>document.getElementById(k).value=v);studentsByClass=d.studentsByClass||{};if(!Object.keys(studentsByClass).length&&d.students)studentsByClass[String(document.getElementById('class1').value)]=d.students;gradeFormsByGroup=d.gradeFormsByGroup||{};if(d.html2)gradeFormsByGroup['35']=d.html2;buildF1();buildF2();if(d.html3)document.getElementById('analysisTable').innerHTML=d.html3;if(d.html4)document.getElementById('schoolEval').innerHTML=d.html4;syncSchoolInfo();document.getElementById('saveStatus').textContent='सहेजी गई जानकारी लोड हो गई।'}
+function loadAll(){let d=localStorage.getItem('pratibha2627');if(!d){alert('पहले से कोई सहेजी जानकारी नहीं मिली।');return}d=JSON.parse(d);Object.entries(d.meta||{}).forEach(([k,v])=>document.getElementById(k).value=v);studentsByClass=d.studentsByClass||{};if(!Object.keys(studentsByClass).length&&d.students)studentsByClass[String(document.getElementById('class1').value)]=d.students;gradeFormsByGroup=d.gradeFormsByGroup||{};if(d.html2)gradeFormsByGroup['35']=d.html2;buildF1();buildF2();buildF3();if(d.html3)document.getElementById('analysisTable').innerHTML=d.html3;syncF3Names();if(d.html4)document.getElementById('schoolEval').innerHTML=d.html4;syncSchoolInfo();document.getElementById('saveStatus').textContent='सहेजी गई जानकारी लोड हो गई।'}
 function clearAll(){if(confirm('क्या आप इस ब्राउज़र में सहेजी सभी जानकारी हटाना चाहते हैं?')){localStorage.removeItem('pratibha2627');studentsByClass={};gradeFormsByGroup={};document.getElementById('group2').dataset.loadedGroup='';buildF1();buildF2();buildF3();buildF4();syncSchoolInfo();document.getElementById('saveStatus').textContent='स्थानीय जानकारी हटा दी गई।'}}
 
 function syncSchoolInfo(){['school','dice','jsk','block','district'].forEach(id=>document.querySelectorAll('[data-school="'+id+'"]').forEach(el=>el.textContent=document.getElementById(id).value||'—'))}
@@ -218,7 +238,7 @@ function persistControlValue(el){if(el.tagName==='SELECT'){[...el.options].forEa
 document.addEventListener('change',e=>{if(e.target.closest('#gradeForms,#analysisTable,#schoolEval')){persistControlValue(e.target);saveAll(false)}});
 document.addEventListener('input',e=>{if(e.target.closest('#gradeForms,#analysisTable,#schoolEval')){persistControlValue(e.target);saveAll(false)}});
 
-buildF1();buildF2();buildF3();buildF4();syncSchoolInfo();</script>
+document.getElementById('class3').value=document.getElementById('class1').value;buildF1();buildF2();buildF3();buildF4();syncSchoolInfo();</script>
 <script>
 /* Basic copy deterrents only; these do not prevent viewing source or developer tools. */
 document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
